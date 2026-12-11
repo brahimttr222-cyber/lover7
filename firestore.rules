@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function adultProfile(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.birthDate is string;
+    }
+    function isMatchMember(matchId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/matches/$(matchId))
+        && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.memberIds;
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create: if isSelf(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.gender in ['male', 'female']
+        && request.resource.data.birthDate is string;
+      allow update: if isSelf(uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.gender == resource.data.gender
+        && request.resource.data.birthDate == resource.data.birthDate;
+      allow delete: if isSelf(uid);
+    }
+
+    // These collections are written only by trusted Cloud Functions.
+    match /likes/{likeId} { allow read, write: if false; }
+    match /matches/{matchId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow write: if false;
+      match /messages/{messageId} {
+        allow read: if isMatchMember(matchId);
+        allow write: if false;
+      }
+    }
+    match /calls/{callId} { allow read, write: if false; }
+    match /blocks/{blockId} { allow read, write: if false; }
+    match /reports/{reportId} { allow read, write: if false; }
+  }
+}
