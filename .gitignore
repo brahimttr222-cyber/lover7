@@ -1,0 +1,10 @@
+.dart_tool/
+.packages
+.pub/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+firebase_options.dart
+functions/node_modules/
+
+.vscode/templates
